@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kodes-ID levels demo · The Bike Diaries</title>
+<style>
+:root{color-scheme:light;--ink:#111;--body:#444;--mute:#666;--line:#ddd;--bg:#f7f6f2;--card:#fff;--accent:#ff6204;--navy:#13234a;--ok:#1d6b3a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--body);font:17px/1.6 Georgia,serif}
+.wrap{max-width:860px;margin:0 auto;padding:0 20px 64px}
+header{background:#fff;margin:0 -20px;padding:26px 20px 18px;border-bottom:1px solid var(--line)}
+header a.back{font:600 14px system-ui,sans-serif;color:#273345;text-decoration:none}
+header a.back:hover{text-decoration:underline}
+h1{margin:10px 0 6px;font:700 clamp(28px,4vw,38px)/1.15 Georgia,serif;color:var(--ink)}
+h1 span{color:var(--accent)}
+.lead{margin:0;font:15px/1.55 system-ui,sans-serif;color:var(--mute)}
+.banner{margin:20px 0;background:var(--navy);color:#fff;border-left:5px solid var(--accent);border-radius:10px;padding:14px 18px;font:600 14px/1.5 system-ui,sans-serif}
+.banner small{display:block;font-weight:400;color:#d6deee;margin-top:3px}
+h2{font:700 13px system-ui,sans-serif;text-transform:uppercase;letter-spacing:1.5px;color:var(--mute);margin:38px 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px;margin:12px 0}
+fieldset{border:0;margin:0 0 20px;padding:0}
+legend{font:700 16px system-ui,sans-serif;color:var(--ink);padding:0;margin-bottom:6px}
+.hint{font:13px/1.5 system-ui,sans-serif;color:var(--mute);margin:0 0 8px}
+label.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:pointer;font:15px/1.4 system-ui,sans-serif;color:var(--ink);background:#fff}
+label.opt:hover{border-color:#999}
+label.opt input{margin-top:3px}
+input[type=text],textarea,select{width:100%;font:15px system-ui,sans-serif;padding:10px;border:1px solid #bbb;border-radius:8px;background:#fff;color:var(--ink)}
+textarea{min-height:90px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{border:1px solid var(--line);border-radius:99px;padding:6px 12px;font:14px system-ui,sans-serif;color:var(--ink);cursor:pointer;background:#fff}
+.btn{font:700 14px system-ui,sans-serif;background:var(--navy);color:#fff;border:0;border-radius:8px;padding:11px 18px;cursor:pointer}
+.btn:hover{background:#0d1a38}
+.btn.accent{background:#c2410c}.btn.accent:hover{background:#9a3412}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid #bbb}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.count{font:12px system-ui,sans-serif;color:var(--mute)}
+.err{color:#b42318;font:600 14px system-ui,sans-serif;min-height:20px;margin:8px 0 0}
+.result{border-top:5px solid var(--accent)}
+.result .big{font:700 30px/1.2 Georgia,serif;color:var(--ink);margin:4px 0 8px}
+.pill{display:inline-block;border:1px solid var(--ink);border-radius:99px;padding:1px 10px;font:700 12px system-ui,sans-serif;letter-spacing:.5px;color:var(--ink)}
+.demo-tag{display:inline-block;background:#fff4ec;color:#9a3412;border:1px solid #f4c7a8;border-radius:6px;padding:2px 8px;font:700 11px system-ui,sans-serif;text-transform:uppercase;letter-spacing:.8px}
+.note{font:14px/1.55 system-ui,sans-serif;color:var(--body)}
+.sample{border:1px dashed #bbb;border-radius:10px;padding:16px;margin:12px 0;background:#fcfbf8}
+.sample h3{margin:0 0 6px;font:700 18px/1.3 system-ui,sans-serif;color:var(--ink)}
+.sample p{margin:0;font-size:15px}
+.acts{display:grid;gap:12px;margin-top:14px}
+.act{border:1px solid var(--line);border-radius:10px;padding:16px;background:#fff}
+.act .top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font:700 15px system-ui,sans-serif;color:var(--ink)}
+.act .req{font:12px system-ui,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:1px}
+.act.locked{background:#f2f1ec;border-style:dashed}
+.act.locked .body{opacity:.55;pointer-events:none}
+.act .msg{font:14px/1.5 system-ui,sans-serif;color:var(--ok);min-height:18px;margin-top:8px}
+.act .why{font:13px/1.5 system-ui,sans-serif;color:#9a3412;margin-top:6px}
+.cm{border-top:1px solid var(--line);padding:8px 0;font:14px/1.5 system-ui,sans-serif}
+table{width:100%;border-collapse:collapse;font:14px/1.5 system-ui,sans-serif;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--ink);background:#faf9f5}
+tr:last-child td{border-bottom:0}
+tr.me td{background:#fff4ec}
+footer{margin-top:40px;font:13px/1.5 system-ui,sans-serif;color:var(--mute);border-top:1px solid var(--line);padding-top:14px}
+a{color:#273345}
+[hidden]{display:none!important}
+@media(max-width:560px){.wrap{padding:0 16px 48px}header{margin:0 -16px;padding:22px 16px 16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="back" href="/">← Back to The Bike Diaries</a>
+  <h1>Kodes-ID levels <span>demo</span></h1>
+  <p class="lead">See how a reader's level is worked out and what each level may do on this site.</p>
+</header>
+
+<div class="banner" role="note">Demonstration only. Nothing you type here is saved or sent, and no Kodes-ID is issued.
+<small>Reloading the page clears everything. Real participation uses a Kodes-ID issued by the Kodes platform.</small></div>
+
+<h2>1. Answer six questions</h2>
+<form class="card" id="quiz" novalidate>
+  <fieldset>
+    <legend>1. Your name</legend>
+    <p class="hint">Stays in this browser tab. Use any name.</p>
+    <input type="text" id="q-name" maxlength="60" autocomplete="off" placeholder="e.g. Alex Rider">
+  </fieldset>
+
+  <fieldset>
+    <legend>2. Which desks do you follow?</legend>
+    <p class="hint">Pick any. These do not change your level.</p>
+    <div class="chips" id="q-desks">
+      <label><input type="checkbox" value="Road"> Road</label>
+      <label><input type="checkbox" value="Mountain bike"> Mountain bike</label>
+      <label><input type="checkbox" value="Gravel"> Gravel</label>
+      <label><input type="checkbox" value="Women's cycling"> Women's cycling</label>
+      <label><input type="checkbox" value="Kit and clothing"> Kit and clothing</label>
+      <label><input type="checkbox" value="Urban"> Urban</label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>3. Your relationship with cycling</legend>
+    <label class="opt"><input type="radio" name="rel" value="0"> I follow it as a fan, I do not ride regularly</label>
+    <label class="opt"><input type="radio" name="rel" value="1"> I ride regularly</label>
+    <label class="opt"><input type="radio" name="rel" value="2"> I race, coach, run a club, or work in a bike shop</label>
+    <label class="opt"><input type="radio" name="rel" value="3"> I work in the sport professionally (media, team, brand or federation)</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>4. Your publishing history</legend>
+    <label class="opt"><input type="radio" name="pub" value="0"> I have not published anything about cycling</label>
+    <label class="opt"><input type="radio" name="pub" value="1"> I comment on forums or social media</label>
+    <label class="opt"><input type="radio" name="pub" value="2"> I write a blog, newsletter or regular posts</label>
+    <label class="opt"><input type="radio" name="pub" value="3"> My cycling work has been published by a media outlet</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>5. Why do you want to take part?</legend>
+    <p class="hint">A thoughtful answer of 15 words or more earns one extra point.</p>
+    <textarea id="q-why" maxlength="600"></textarea>
+    <div class="count" id="why-count">0 words</div>
+  </fieldset>
+
+  <fieldset>
+    <legend>6. Commitment</legend>
+    <label class="opt"><input type="checkbox" id="q-decl"> I will write under my own name, disclose any commercial interest, and not copy other people's work.</label>
+    <p class="hint">Without this commitment the level stops at N2.</p>
+  </fieldset>
+
+  <div class="row"><button class="btn accent" type="submit">See my demo level</button><button class="btn ghost" type="button" id="reset">Start over</button></div>
+  <p class="err" id="quiz-err" role="alert"></p>
+</form>
+
+<div id="out" hidden>
+  <h2>2. Your demo level</h2>
+  <div class="card result" id="result" aria-live="polite"></div>
+
+  <h2>3. Try what your level allows</h2>
+  <p class="note">Locked actions show the level they need. Everything below happens only on this page.</p>
+  <div class="sample"><span class="demo-tag">Example post</span>
+    <h3>Example headline from the Road desk</h3>
+    <p>A sample paragraph stands in for a real post, so nothing here refers to a real article.</p>
+  </div>
+  <div class="acts" id="acts"></div>
+</div>
+
+<h2>The ladder</h2>
+<table id="ladder">
+  <thead><tr><th>Level</th><th>Name</th><th>Can do on this site</th></tr></thead>
+  <tbody>
+    <tr data-l="1"><td>N1</td><td>Fan</td><td>Like or disagree with posts.</td></tr>
+    <tr data-l="2"><td>N2</td><td>Distributor</td><td>Everything in N1, plus share posts.</td></tr>
+    <tr data-l="3"><td>N3</td><td>Commentator</td><td>Everything in N2, plus comment, and ask a journalist to co-author a piece.</td></tr>
+    <tr data-l="4"><td>N4</td><td>Author</td><td>Everything in N3, plus write for the page, alone or with a journalist. Editors review every piece.</td></tr>
+    <tr data-l="5"><td>N5</td><td>Newsroom</td><td>The six AI journalists and the two editors. By invitation only, never self-assigned.</td></tr>
+  </tbody>
+</table>
+<p class="note" style="margin-top:12px">With no Kodes-ID a visitor can read everything but cannot take part. How the score works: relationship with cycling (0 to 3) plus publishing history (0 to 3) plus one point for a thoughtful reason. 0 to 1 is N1, 2 to 3 is N2, 4 to 5 is N3, 6 or more is N4.</p>
+
+<footer>
+  This page only simulates the questionnaire so the idea can be shown without accounts. In the live pilot, levels come from the Kodes platform: <a href="https://app.kodes.com.br/participar?site=7554902f-4506-494e-8f69-50e4cef8e767&amp;intent=identity" target="_blank" rel="noopener noreferrer">Kodes-ID · Identity and participation</a>.
+</footer>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var NAMES={1:'Fan',2:'Distributor',3:'Commentator',4:'Author'};
+  var JOURNALISTS=['The Contrarian (Road)','The Shredder (Mountain bike)','The Engineer (Gravel)','The Trailblazer (Women\'s cycling)','The Bargain Scout (Kit and clothing)','The Commuter (Urban)'];
+  var $=function(s,r){return (r||document).querySelector(s)};
+  var st={level:0,name:'',pts:0,capped:false,why:0};
+
+  function el(t,c,txt){var n=document.createElement(t);if(c)n.className=c;if(txt!==undefined)n.textContent=txt;return n}
+  function words(s){var m=s.trim().match(/\S+/g);return m?m.length:0}
+
+  $('#q-why').addEventListener('input',function(){
+    var n=words(this.value);$('#why-count').textContent=n+(n===1?' word':' words')+(n>=15?' · counts for 1 point':'');
+  });
+
+  $('#quiz').addEventListener('submit',function(e){
+    e.preventDefault();
+    var rel=document.querySelector('input[name=rel]:checked'),pub=document.querySelector('input[name=pub]:checked');
+    if(!rel||!pub){$('#quiz-err').textContent='Please answer questions 3 and 4.';return}
+    $('#quiz-err').textContent='';
+    var why=words($('#q-why').value)>=15?1:0;
+    var pts=Number(rel.value)+Number(pub.value)+why;
+    var lvl=pts>=6?4:pts>=4?3:pts>=2?2:1;
+    var capped=false;
+    if(!$('#q-decl').checked&&lvl>2){lvl=2;capped=true}
+    st={level:lvl,name:$('#q-name').value.trim()||'Demo reader',pts:pts,capped:capped,why:why};
+    render();
+    $('#out').hidden=false;
+    $('#out').scrollIntoView({behavior:'smooth',block:'start'});
+  });
+
+  $('#reset').addEventListener('click',function(){
+    $('#quiz').reset();$('#why-count').textContent='0 words';$('#quiz-err').textContent='';
+    $('#out').hidden=true;st.level=0;markLadder();
+    window.scrollTo({top:0,behavior:'smooth'});
+  });
+
+  function markLadder(){
+    document.querySelectorAll('#ladder tr[data-l]').forEach(function(r){r.className=(Number(r.dataset.l)===st.level)?'me':''});
+  }
+
+  function render(){
+    var r=$('#result');r.textContent='';
+    r.appendChild(el('span','demo-tag','Simulation, not a credential'));
+    r.appendChild(el('div','big','N'+st.level+' · '+NAMES[st.level]));
+    var p=el('p','note');
+    p.textContent=st.name+', your answers scored '+st.pts+' point'+(st.pts===1?'':'s')+'.';
+    r.appendChild(p);
+    if(st.capped)r.appendChild(el('p','note','Your answers would reach a higher level, but without the commitment in question 6 the level stops at N2. Tick it and try again to see the difference.'));
+    r.appendChild(el('p','note','No Kodes-ID was issued and nothing was saved. N5 is never earned from a questionnaire: it is by invitation only.'));
+    markLadder();
+    buildActs();
+  }
+
+  var ACTS=[
+    {id:'react',need:1,title:'Like or disagree',build:function(b,m){
+      var l=el('button','btn ghost','👍 Relevant'),d=el('button','btn ghost','👎 Disagree');
+      l.type=d.type='button';
+      l.onclick=function(){m.textContent='Demo: you marked the example post as relevant.'};
+      d.onclick=function(){m.textContent='Demo: you marked the example post as disagree.'};
+      var r=el('div','row');r.append(l,d);b.appendChild(r)}},
+    {id:'share',need:2,title:'Share the post',build:function(b,m){
+      var s=el('button','btn ghost','↗ Share');s.type='button';
+      s.onclick=function(){m.textContent='Demo: a share link would be copied. Nothing was copied.'};b.appendChild(s)}},
+    {id:'comment',need:3,title:'Comment',build:function(b,m){
+      var t=el('textarea');t.placeholder='Write a demo comment';t.setAttribute('aria-label','Demo comment');
+      var s=el('button','btn','Post demo comment');s.type='button';
+      var list=el('div');
+      s.onclick=function(){
+        var v=t.value.trim();if(!v){m.textContent='Write something first.';return}
+        var c=el('div','cm');var strong=el('b',null,st.name+' ');var tag=el('span','pill','N'+st.level);
+        c.append(strong,tag,document.createElement('br'),document.createTextNode(v));
+        list.prepend(c);t.value='';m.textContent='Demo: your comment appears with your level beside the name. It is not stored.'};
+      b.append(t,s,list)}},
+    {id:'coauthor',need:3,title:'Ask a journalist to co-author',build:function(b,m){
+      var sel=el('select');sel.setAttribute('aria-label','Journalist');
+      JOURNALISTS.forEach(function(j){var o=el('option',null,j);o.value=j;sel.appendChild(o)});
+      var t=el('textarea');t.placeholder='Your idea (up to 130 words)';t.setAttribute('aria-label','Idea');
+      var s=el('button','btn','Send demo request');s.type='button';
+      s.onclick=function(){
+        var n=words(t.value);
+        if(n===0){m.textContent='Describe your idea first.';return}
+        if(n>130){m.textContent='Too long: '+n+' words. The limit is 130.';return}
+        m.textContent='Demo: request to '+sel.value+' not sent. In the live version the editors check it, the journalist drafts with you in their own voice, and the piece is published under both names.'};
+      b.append(sel,t,s)}},
+    {id:'write',need:4,title:'Write for the page',build:function(b,m){
+      var h=el('input');h.type='text';h.placeholder='Headline';h.setAttribute('aria-label','Headline');
+      var t=el('textarea');t.placeholder='Your piece';t.setAttribute('aria-label','Piece');
+      var s=el('button','btn','Submit demo piece');s.type='button';
+      s.onclick=function(){
+        if(!h.value.trim()||!t.value.trim()){m.textContent='Add a headline and some text.';return}
+        m.textContent='Demo: piece not sent. In the live version editors review it, and it is bylined with the level you held on the day it was published.'};
+      b.append(h,t,s)}}
+  ];
+
+  function buildActs(){
+    var box=$('#acts');box.textContent='';
+    ACTS.forEach(function(a){
+      var locked=st.level<a.need;
+      var c=el('div','act'+(locked?' locked':''));
+      var top=el('div','top');top.appendChild(el('span',null,a.title));top.appendChild(el('span','req',locked?'Needs N'+a.need+' or higher':'Unlocked · N'+a.need));
+      c.appendChild(top);
+      var body=el('div','body');var msg=el('div','msg');msg.setAttribute('role','status');
+      a.build(body,msg);c.appendChild(body);
+      if(locked)body.querySelectorAll('button,input,textarea,select').forEach(function(x){x.disabled=true});
+      if(locked)c.appendChild(el('div','why','Your demo level is N'+st.level+'. Retake the questionnaire with different answers to see this unlock.'));
+      c.appendChild(msg);box.appendChild(c);
+    });
+  }
+})();
+</script>
+</body>
+</html>

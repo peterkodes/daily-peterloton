@@ -671,16 +671,17 @@
   function restoreCommentForm(p){
     if(!p.formHome)return;
     const target=p.parent&&p.commentCards?.get(p.parent);
-    if(target){p.form.classList.add('reader-reply-compose');target.append(p.form);}
+    if(target){p.form.classList.add('reader-reply-compose');if(p.form.parentNode!==target)target.append(p.form);}
     else{
       if(p.parent){p.parent=null;p.replyInfo.hidden=true;p.replyText.textContent='';}
       p.form.classList.remove('reader-reply-compose');
-      p.formHome.append(p.form);
+      if(p.form.parentNode!==p.formHome)p.formHome.append(p.form);
     }
   }
   async function load(p) {
     const request=++p.request;
     const authRev=revision;
+    if(p===participationPanel&&document.activeElement===p.input)participationFocusPending=true;
     p.list.replaceChildren(node('p','Loading comments…'));
     p.article=null; updateForm(p);
     try {
@@ -690,13 +691,13 @@
       p.article=article.data; await refreshApprovalMode();
       if(request!==p.request||authRev!==revision)return;
       updateForm(p);
-      if(participationFocusPending&&p===participationPanel&&!p.form.hidden)focusParticipation();
       let q=db.from('comments').select('id,parent_id,user_id,content,status,created_at,profiles(display_name),kodes_comment_signatures(level,verified_at)').eq('article_id',p.article.id);
       q=user?q.or('status.eq.approved,user_id.eq.'+user.id):q.eq('status','approved');
       const {data,error}=await q.order('created_at',{ascending:false}).limit(300);
       if(request!==p.request || authRev!==revision) return;
       if(error) throw error;
       showComments(p,data || []);
+      if(participationFocusPending&&p===participationPanel&&!p.form.hidden)focusParticipation();
       if(data?.length===300) p.list.append(node('small','Exibindo os 300 comentários visíveis mais recentes; algumas respostas antigas podem não aparecer.'));
     } catch(e) { if(request!==p.request || authRev!==revision)return; p.article=null;updateForm(p);p.list.replaceChildren(node('p','Unable to load comments. Use Refresh comments to try again.')); }
   }

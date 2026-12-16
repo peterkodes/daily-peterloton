@@ -49,6 +49,7 @@ try{
   return route.abort();
  });
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const waitForOriginal=async()=>{try{await page.waitForFunction(()=>document.activeElement?.closest('article')?.id==='article-alpha'&&document.activeElement?.tagName==='TEXTAREA',{},{timeout:10000});}catch(e){console.error('Synthetic focus diagnosis',await page.evaluate(()=>({active:document.activeElement?.tagName,article:document.activeElement?.closest('article')?.id,formHidden:document.querySelector('#article-alpha form')?.hidden,open:document.querySelector('#article-alpha details')?.open,identity:document.getElementById('kodes-reader-status')?.textContent,calls:window.fixture.log})),errors);throw e;}};
  await page.goto(portal+'/');
  await page.waitForFunction(()=>document.getElementById('reader-state').textContent.includes('synthetic-alpha'));
  await page.waitForFunction(()=>window.fixture.log.some(x=>x.action==='identity_status'));
@@ -72,7 +73,7 @@ try{
  await popup.waitForFunction(()=>messages.some(x=>x.type==='kodes:vortice:ack'&&x.accepted===true));
  assert.equal(await popup.evaluate(()=>messages.find(x=>x.type==='kodes:vortice:ack').request),request);
  await popup.close();await page.bringToFront();
- await page.waitForFunction(()=>document.activeElement?.closest('article')?.id==='article-alpha'&&document.activeElement?.tagName==='TEXTAREA');
+ await waitForOriginal();
  assert.match(await page.locator('#kodes-reader-status').innerText(),/KODES-2026-ABC123/);
  assert.equal(await page.evaluate(()=>window.fixture.log.filter(x=>x.ticket).length),1);
  // New page load: the server fixture recognizes the same linked identity.
@@ -80,7 +81,7 @@ try{
  await page.reload();
  await page.waitForFunction(()=>document.getElementById('kodes-reader-status').textContent.includes('KODES-2026-ABC123'));
  await a.getByRole('button',{name:'Comentar com Kodes-ID',exact:true}).click();
- await page.waitForFunction(()=>document.activeElement?.closest('article')?.id==='article-alpha'&&document.activeElement?.tagName==='TEXTAREA');
+ await waitForOriginal();
  assert.equal(await page.evaluate(()=>window.fixture.log.filter(x=>x.action==='refresh_linked').length),1);
  assert.equal(context.pages().length,1,'recognized identity renews without a second popup');
  await page.evaluate(()=>window.fixture.switchReader());

@@ -26,6 +26,8 @@ Deno.serve(async req=>{
     const s=await req.text();if(s.length>1200)return reply(origin,{error:'Payload too large'},413);
     payload=JSON.parse(s);if(!payload||typeof payload!=='object'||Array.isArray(payload))throw Error('invalid');
   }catch{return reply(origin,{error:'Malformed request'},400);}
+  if(payload.expected_viva_user_id!==undefined&&payload.expected_viva_user_id!==identity.user.id)
+    return reply(origin,{error:'Viva reader account changed'},403);
   if(payload.action==='identity_status'||payload.action==='refresh_linked'){
     // Reader token is checked locally and relayed only server-to-server
     // to the fixed Kodes endpoint; never issue Kodes credentials here.
@@ -50,12 +52,12 @@ Deno.serve(async req=>{
         expires_at:expiresAt,source:'dual_session_kodes',
       },{onConflict:'user_id'});
       if(saveError)return reply(origin,{error:'Grant renewal unavailable'},503);
-      return reply(origin,{authorized:true,level:value.level,expires_at:expiresAt},200);
+      return reply(origin,{reader_id:identity.user.id,authorized:true,level:value.level,expires_at:expiresAt},200);
     }
     // Only the current authenticated reader receives their own identity fields.
     const own=value.linked&&value.identity&&typeof value.identity==='object'?value.identity:null;
     const profileUrl=typeof value.public_profile_url==='string'&&/^https:\/\/app\.kodes\.com\.br\/users\/[a-f0-9-]{36}$/i.test(value.public_profile_url)?value.public_profile_url:null;
-    return reply(origin,{linked:value.linked,level:value.level,can_comment:value.can_comment,
+    return reply(origin,{reader_id:identity.user.id,linked:value.linked,level:value.level,can_comment:value.can_comment,
       identity:own?{name:typeof own.name==='string'?own.name.slice(0,120):null,
         kodes_id:typeof own.kodes_id==='string'?own.kodes_id.slice(0,120):null}:null,
       next_step:typeof value.next_step==='string'?value.next_step.slice(0,300):'',
@@ -79,5 +81,5 @@ Deno.serve(async req=>{
     level:grant.level,issued_at:new Date(now).toISOString(),expires_at:expiry,source:'dual_session_kodes'},
     {onConflict:'user_id'});
   if(saved)return reply(origin,{error:'Unable to authorize comments'},503);
-  return reply(origin,{authorized:true,level:grant.level,expires_at:expiry},200);
+  return reply(origin,{reader_id:identity.user.id,authorized:true,level:grant.level,expires_at:expiry},200);
 });

@@ -72,17 +72,22 @@
     return tag;
   }
   function credentialCard(identity){
+    // The existing grant is a participation authorization, NOT a Veracitas
+    // qualification. The ALT card must never fabricate domain rows or dates.
     const card=node('div',undefined,'viva-kodes-credential-card');
     const brand=node('div',undefined,'viva-kodes-credential-brand');
-    brand.append(node('span','K','viva-kodes-mark'),node('span','Kodes-ID · Viva Mídia'));
-    const ring=node('div','N'+identity.level,'viva-kodes-credential-ring');
-    card.append(brand,ring,node('div',identity.name,'viva-kodes-credential-name'),
-      node('div',LEVELS[identity.level]||'Participante','viva-kodes-credential-level'));
-    const ladder=node('div',undefined,'viva-kodes-credential-ladder');
-    for(let i=1;i<=5;i++)ladder.append(node('span',undefined,i<=identity.level?'on':''));
-    card.append(ladder);
-    if(identity.id)card.append(node('div','CREDENCIAL','viva-kodes-credential-label'),node('div',identity.id,'viva-kodes-credential-id'));
-    card.append(node('div','● Verificada','viva-kodes-credential-state'));
+    brand.append(node('strong','kodes›','viva-kodes-credential-logo'),node('small','Kodes-ID · identidade'));
+    card.append(brand,node('div',identity.name,'viva-kodes-credential-name'));
+    if(identity.id)card.append(node('div',identity.id,'viva-kodes-credential-id'));
+    card.append(node('div','● Identidade vinculada','viva-kodes-credential-state'));
+    const rows=node('div',undefined,'viva-kodes-credential-areas');
+    rows.append(node('small','CREDENCIAIS POR ÁREA'),node('p','Nenhum nível por domínio apresentado pelo registro Veracitas.','viva-kodes-credential-unavailable'));
+    const participation=node('div',undefined,'viva-kodes-credential-participation');
+    const level=node('span',undefined,'viva-kodes-credential-pill');
+    level.append(node('b','N'+identity.level),node('span',LEVELS[identity.level]||'Participante'));
+    participation.append(node('span','Autorização de participação'),level);
+    rows.append(participation);
+    card.append(rows,node('small','A autorização atual não certifica uma especialidade. Emissão, versão e validade por domínio dependem do registro oficial.','viva-kodes-credential-footer'));
     return card;
   }
   function focusParticipation(){
@@ -483,8 +488,8 @@
       const item=node('li',(index+1<=level?'✓ ':'○ ')+'N'+(index+1)+' · '+label+' — '+descriptions[index]);
       item.style.margin='8px 0';progression.append(item);
     });
-    dialog.append(node('h4','Sua trajetória'),progression);
-    if(kodesIdentity.nextStep)dialog.append(node('p',kodesIdentity.nextStep));
+    dialog.append(node('h4','Regras atuais de participação'),progression);
+    if(kodesIdentity.nextStep)dialog.append(node('p','Próximo passo da participação: '+kodesIdentity.nextStep));
     if(kodesIdentity.publicProfileEnabled&&kodesIdentity.publicProfileUrl){
       const publicLink=node('a','Ver meu perfil público Kodes-ID');
       publicLink.href=kodesIdentity.publicProfileUrl;
@@ -608,16 +613,23 @@
     .viva-kodes-discussion .reader-comment{border:0;border-top:1px solid #e4e2dd;border-radius:0;padding:16px 0;margin:0}
     .viva-kodes-discussion .reader-comment-byline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:13.5px/1.4 var(--vk-sans)}
     .viva-kodes-discussion [hidden]{display:none!important}
-    .reader-kodes-profile-panel .viva-kodes-credential-card{position:relative;box-sizing:border-box;background:#111;color:#fff;border-radius:16px;padding:22px;overflow:hidden;margin:12px 0}
-    .viva-kodes-credential-brand{display:flex;align-items:center;gap:8px;font:700 11px/1.4 var(--vk-sans);letter-spacing:.12em;text-transform:uppercase;color:#bbb}
-    .viva-kodes-credential-ring{position:absolute;right:16px;top:14px;width:82px;height:82px;display:grid;place-items:center;border-radius:50%;border:8px solid #ff620438;color:#FF6204;font:700 30px/1 Georgia,serif}
-    .viva-kodes-credential-name{font:700 22px/1.2 Georgia,serif;margin:18px 0 2px;padding-right:85px;overflow-wrap:anywhere}
-    .viva-kodes-credential-level{font-size:13px;color:#ccc;padding-right:85px}
-    .viva-kodes-credential-ladder{display:flex;gap:4px;margin:20px 0 0}.viva-kodes-credential-ladder span{flex:1;height:4px;background:#333;border-radius:2px}.viva-kodes-credential-ladder .on{background:#FF6204}
-    .viva-kodes-credential-label{font-size:10px;letter-spacing:.14em;color:#aaa;margin-top:16px}
-    .viva-kodes-credential-id{font:600 16px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;overflow-wrap:anywhere;margin-top:4px}
-    .viva-kodes-credential-state{font-size:11px;color:#7fd3a6;font-weight:600;margin-top:12px}
-    @media(max-width:480px){.kodes-site-nav #kodes-reader-status{border-radius:10px;white-space:normal}.viva-kodes-discussion .viva-kodes-compose{padding:12px}.viva-kodes-discussion .viva-kodes-gate{padding:14px}.viva-kodes-credential-ring{width:64px;height:64px;font-size:24px}.viva-kodes-credential-name,.viva-kodes-credential-level{padding-right:67px}}
+    .reader-kodes-profile-panel .viva-kodes-credential-card{box-sizing:border-box;background:#141414;color:#fff;border-radius:22px;padding:26px;position:relative;overflow:hidden;box-shadow:0 20px 50px #0004;margin:12px 0;font:14.5px/1.5 Outfit,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+    .viva-kodes-credential-card *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+    .viva-kodes-credential-card small{display:block;font:600 11px/1.4 Outfit,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#aaa}
+    .viva-kodes-credential-brand{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+    .viva-kodes-credential-logo{font-size:26px;line-height:1;color:#fff;letter-spacing:-.04em}
+    .viva-kodes-credential-name{font:700 24px/1.2 Outfit,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;margin:18px 0 2px}
+    .viva-kodes-credential-id{font:700 21px/1.2 Outfit,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;letter-spacing:.06em;margin:14px 0 4px}
+    .viva-kodes-credential-state{display:inline-flex;color:#9FB0CC;font:600 13px/1.2 Outfit,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+    .viva-kodes-credential-areas{border-top:1px solid #2e2e2e;margin-top:16px;padding-top:12px}
+    .viva-kodes-credential-unavailable{font-size:14px;margin:6px 0 10px;color:#ddd}
+    .viva-kodes-credential-participation{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid #2e2e2e}
+    .viva-kodes-credential-pill{display:inline-flex;align-items:baseline;gap:8px;background:#fff;border-radius:14px;padding:8px 14px;color:#14284F;margin-left:auto;flex-wrap:wrap}
+    .viva-kodes-credential-pill b{font-weight:800;font-size:26px;line-height:1}
+    .viva-kodes-credential-pill span{font-size:14px;font-weight:700}
+    .viva-kodes-credential-footer{margin-top:14px;letter-spacing:.06em!important}
+    @media(max-width:480px){.kodes-site-nav #kodes-reader-status{border-radius:10px;white-space:normal}.viva-kodes-discussion .viva-kodes-compose{padding:12px}.viva-kodes-discussion .viva-kodes-gate{padding:14px}.reader-kodes-profile-panel .viva-kodes-credential-card{padding:18px}.viva-kodes-credential-name{font-size:22px}.viva-kodes-credential-id{font-size:18px}}
+
   `;
   document.head.append(verticeStyle);
 

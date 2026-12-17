@@ -22,10 +22,10 @@ for(const [name,pattern] of [
  ['Real Kodes N2 grant',/kodes-comment-grant/],
  ['Verified credential badge',/kodes_comment_signatures\(level,verified_at\)/],
  ['Comment reply nesting',/parent_id/],
- ['Approved ticket refreshes persistent identity before returning to comment',/await refreshKodesIdentity\(authRevision\);\s*if\(authRevision!==revision\)return;\s*repaintGrants\(\);[\s\S]*?p\.input\.focus\(\)/],
+ ['Approved ticket refreshes persistent identity before returning to comment',/await refreshKodesIdentity\(v\);\s*if\(!stillCurrent\(\)\)return;[\s\S]*?acknowledge\(true\);[\s\S]*?focusParticipation\(\)/],
  ['Entry click renews only verified linked identity',/function beginParticipation\(p\)\{[\s\S]*?kodesIdentity\?\.linked&&kodesIdentity\.canComment[\s\S]*?refreshLinkedKodesGrant\(\)/],
  ['Unlinked reader opens Vortice journey',/function beginParticipation\(p\)\{[\s\S]*?else authorizeKodes\(\)/],
- ['Renewal is server-verified',/body:\{action:'refresh_linked'\}/],
+ ['Renewal is server-verified',/body:\{action:'refresh_linked',expected_viva_user_id:user\.id\}/],
  ['No level without server proof',/if\(stamped&&Number\.isInteger\(stamped\.level\)/],
  ['Moderation choice from server',/kodes_comment_moderation_settings/],
  ['Public profile only with opt-in',/consentedCard\(userId\)/],
@@ -61,4 +61,9 @@ assert.match(reader,/gateButton.onclick=\(\)=>beginParticipation\(p\)/,'Gate use
 assert.match(reader,/openDiscussion.onclick=[^\n]+beginParticipation\(p\)/,'Article directly initiates the journey');
 const accountSource=fs.readFileSync('reader-auth.js','utf8');
 new vm.Script(accountSource,{filename:'reader-auth.js'});
-assert.ok(accountSource.includes("returnLink.href='/#article-'+returnArticle"),'Return to original article');
+assert.match(accountSource,/const validArticle = \/\^\[a-z0-9-\]\{1,180\}\$\//,'Strict local article slug');
+assert.ok(accountSource.includes("validArticle ? '/?kodes_action=comment#article-'+returnArticle : null"),'Return preserves article and explicit comment intent');
+assert.ok(accountSource.includes('location.replace(returnPath)'),'Verified session automatically returns');
+assert.match(accountSource,/profileReady && resumeArticle\(verifiedUser,version\)/,'Saved profile before return');
+assert.ok(reader.includes("get('kodes_action')==='comment'"),'Reader consumes the comment intent');
+assert.match(reader,/await Promise\.all\(\[refreshKodesGrant\(v\),refreshKodesIdentity\(v\)\]\);\s*await resumeComment\(v\)/,'Identity status and grant checked before resuming');

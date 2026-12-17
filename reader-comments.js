@@ -39,6 +39,14 @@
   async function resumeComment(v){
     const p=resumePanel;
     if(!p||v!==revision||!ready||authError||!user||!profile)return;
+    // Initial fragment navigation can reset focus after early async auth.
+    // Wait until the page is loaded and the browser has rendered the fragment.
+    await new Promise(resolve=>{
+      const afterRender=()=>requestAnimationFrame(()=>requestAnimationFrame(resolve));
+      if(document.readyState==='complete')afterRender();
+      else window.addEventListener('load',afterRender,{once:true});
+    });
+    if(v!==revision||resumePanel!==p||!ready||authError||!user||!profile)return;
     consumeResume();
     // A deliberate user gesture during initialization takes precedence.
     if(participationPanel||kodesBusy||(kodesPopup&&!kodesPopup.closed))return;

@@ -20,12 +20,21 @@
   const KODES_ORIGIN='https://app.kodes.com.br';
   // The Vórtice journey is the normal entry. No query parameter or old dialog required.
   const vorticePilot=true;
-  let participationPanel=null;
-  function focusParticipation(){const p=participationPanel?.details.isConnected?participationPanel:panels.find(x=>x.details.open);if(p){p.details.open=true;if(!p.form.hidden)p.input.focus();}}
+  let participationPanel=null,participationFocusPending=false;
+  function focusParticipation(){
+    const p=participationPanel;
+    if(!p?.details.isConnected){participationFocusPending=false;return;}
+    p.details.open=true;
+    participationFocusPending=p.form.hidden;
+    if(!participationFocusPending){p.input.scrollIntoView({block:'nearest'});p.input.focus();}
+  }
   function readerAccountPath(p){return '/account'+(p?.slug&&/^[a-z0-9-]{1,180}$/.test(p.slug)?'?return_article='+encodeURIComponent(p.slug):'');}
   function beginParticipation(p){
-    if(p){participationPanel=p;p.details.open=true;}
-    if(!ready||authError||kodesBusy)return;
+    if(p)p.details.open=true;
+    if(!ready||authError)return;
+    // Another article must not steal a pending authorization's return target.
+    if(kodesBusy||(kodesPopup&&!kodesPopup.closed)){kodesPopup?.focus();return;}
+    participationPanel=p||null;participationFocusPending=false;
     if(!user||!profile){location.assign(readerAccountPath(p));return;}
     if(grantValid()){focusParticipation();return;}
     if(kodesIdentity?.linked&&kodesIdentity.canComment)void refreshLinkedKodesGrant();
@@ -48,10 +57,10 @@
     if(!user||!profile)return;
     try{
       const {data,error}=await db.functions.invoke('kodes-comment-grant',{
-        body:{action:'identity_status'}
+        body:{action:'identity_status',expected_viva_user_id:user.id}
       });
       if(v!==revision)return;
-      if(error||typeof data?.linked!=='boolean'||!Number.isInteger(data.level))
+      if(error||data?.reader_id!==user.id||typeof data?.linked!=='boolean'||!Number.isInteger(data.level))
         throw Error('Unable to verify Kodes identity');
       kodesIdentity={linked:data.linked,level:data.level,canComment:data.can_comment===true,
         name:typeof data.identity?.name==='string'?data.identity.name:'',
@@ -75,12 +84,15 @@
     const authRevision=revision;
     try{
       const {data,error}=await db.functions.invoke('kodes-comment-grant',{
-        body:{action:'refresh_linked'},
+        body:{action:'refresh_linked',expected_viva_user_id:user.id},
       });
       if(authRevision!==revision)return;
-      if(error||data?.authorized!==true||!Number.isInteger(data.level)||
+      if(error||data?.reader_id!==user.id||data?.authorized!==true||!Number.isInteger(data.level)||
          data.level<2||data.level>5||!data.expires_at)throw Error('No valid grant');
       kodesGrant={level:data.level,expires_at:data.expires_at};
+      await refreshKodesIdentity(authRevision);
+      if(authRevision!==revision)return;
+      if(!kodesIdentity?.linked||!kodesIdentity.canComment||!grantValid())throw Error('Identity unavailable');
       repaintGrants();
       focusParticipation();
     }catch{
@@ -91,7 +103,7 @@
         for(const p of panels)if(p.details.open)
           p.hint.textContent='Não foi possível renovar a credencial. Confira seu vínculo Kodes-ID.';
       }
-    }finally{kodesBusy=false;}
+    }finally{if(authRevision===revision){kodesBusy=false;for(const p of panels)p.gateButton.disabled=false;}}
   }
   function kodesIdentityDialog(recognized=false){
     const old=document.querySelector('.viva-kodes-auth-backdrop');
@@ -184,9 +196,9 @@
     kodesBusy=true;
     const acknowledge=accepted=>{if(stillCurrent())win.postMessage({type:'kodes:vortice:ack',state:nonce,request,accepted},KODES_ORIGIN);};
     try{
-      const {data,error}=await db.functions.invoke('kodes-comment-grant',{body:{ticket:event.data.ticket}});
+      const {data,error}=await db.functions.invoke('kodes-comment-grant',{body:{ticket:event.data.ticket,expected_viva_user_id:user.id}});
       if(!stillCurrent())return;
-      if(error||data?.authorized!==true||!Number.isInteger(data.level)||data.level<2||!data.expires_at)throw Error('Grant rejected');
+      if(error||data?.reader_id!==user.id||data?.authorized!==true||!Number.isInteger(data.level)||data.level<2||!data.expires_at)throw Error('Grant rejected');
       kodesGrant={level:data.level,expires_at:data.expires_at};
       await refreshKodesIdentity(v);
       if(!stillCurrent())return;
@@ -197,7 +209,7 @@
       for(const p of panels)if(p.details.open)p.hint.textContent='Kodes-ID confirmado. Você já pode comentar.';
       focusParticipation();
     }catch{if(stillCurrent()){kodesGrant=null;repaintGrants();acknowledge(false);}}
-    finally{kodesBusy=false;}
+    finally{if(v===revision){kodesBusy=false;for(const p of panels)p.gateButton.disabled=false;}}
   });
   window.addEventListener('message',async event=>{
     if(vorticePilot||event.origin!==KODES_ORIGIN||event.source!==kodesPopup||
@@ -209,9 +221,9 @@
     const authRevision=revision;
     for(const p of panels)if(p.details.open)p.hint.textContent='Conferindo seu Kodes-ID com o servidor…';
     try{
-      const {data,error}=await db.functions.invoke('kodes-comment-grant',{body:{ticket:event.data.ticket}});
+      const {data,error}=await db.functions.invoke('kodes-comment-grant',{body:{ticket:event.data.ticket,expected_viva_user_id:user.id}});
       if(authRevision!==revision)return;
-      if(error||data?.authorized!==true||!Number.isInteger(data.level)||data.level<2||!data.expires_at)
+      if(error||data?.reader_id!==user.id||data?.authorized!==true||!Number.isInteger(data.level)||data.level<2||!data.expires_at)
         throw Error('Authorization failed');
       kodesGrant={level:data.level,expires_at:data.expires_at};
       kodesPopup?.close();kodesPopup=null;
@@ -224,7 +236,7 @@
       if(authRevision!==revision)return;
       kodesGrant=null;repaintGrants();
       for(const p of panels)if(p.details.open)p.hint.textContent='Não foi possível validar seu Kodes-ID. Clique novamente em Ativar Kodes-ID.';
-    }finally{kodesBusy=false;}
+    }finally{if(authRevision===revision){kodesBusy=false;for(const p of panels)p.gateButton.disabled=false;}}
   });
   let likesReady = false, likesError = false, staff = false;
   const adminLink = node('a','Administration Center'); adminLink.href='/admin'; adminLink.hidden=true; account.after(adminLink);
@@ -659,36 +671,40 @@
   function restoreCommentForm(p){
     if(!p.formHome)return;
     const target=p.parent&&p.commentCards?.get(p.parent);
-    if(target){p.form.classList.add('reader-reply-compose');target.append(p.form);}
+    if(target){p.form.classList.add('reader-reply-compose');if(p.form.parentNode!==target)target.append(p.form);}
     else{
       if(p.parent){p.parent=null;p.replyInfo.hidden=true;p.replyText.textContent='';}
       p.form.classList.remove('reader-reply-compose');
-      p.formHome.append(p.form);
+      if(p.form.parentNode!==p.formHome)p.formHome.append(p.form);
     }
   }
   async function load(p) {
     const request=++p.request;
     const authRev=revision;
+    if(p===participationPanel&&document.activeElement===p.input)participationFocusPending=true;
     p.list.replaceChildren(node('p','Loading comments…'));
     p.article=null; updateForm(p);
     try {
       const article = await db.from('articles').select('id,comments_enabled').eq('slug',p.slug).maybeSingle();
       if (request!==p.request || authRev!==revision) return;
       if(article.error || !article.data) throw new Error('article unavailable');
-      p.article=article.data; await refreshApprovalMode(); updateForm(p);
+      p.article=article.data; await refreshApprovalMode();
+      if(request!==p.request||authRev!==revision)return;
+      updateForm(p);
       let q=db.from('comments').select('id,parent_id,user_id,content,status,created_at,profiles(display_name),kodes_comment_signatures(level,verified_at)').eq('article_id',p.article.id);
       q=user?q.or('status.eq.approved,user_id.eq.'+user.id):q.eq('status','approved');
       const {data,error}=await q.order('created_at',{ascending:false}).limit(300);
       if(request!==p.request || authRev!==revision) return;
       if(error) throw error;
       showComments(p,data || []);
+      if(participationFocusPending&&p===participationPanel&&!p.form.hidden)focusParticipation();
       if(data?.length===300) p.list.append(node('small','Exibindo os 300 comentários visíveis mais recentes; algumas respostas antigas podem não aparecer.'));
     } catch(e) { if(request!==p.request || authRev!==revision)return; p.article=null;updateForm(p);p.list.replaceChildren(node('p','Unable to load comments. Use Refresh comments to try again.')); }
   }
   async function updateSession(session) {
     if(vorticePilot&&kodesPopup){kodesPopup.close();kodesPopup=null;kodesState='';}
     document.querySelectorAll('.reader-kodes-profile-backdrop').forEach(el=>el.remove());
-    participationPanel=null;
+    participationPanel=null;participationFocusPending=false;kodesBusy=false;
     const v=++revision;user=null;profile=null;ready=false;authError=false;staff=false;liked.clear();saved.clear();likesReady=false;likesError=false;kodesGrant=null;kodesIdentity=null;updateHeader();
     for(const p of panels){p.request++;p.list.replaceChildren();p.article=null;clearReply(p);p.input.value='';p.likeMessage.textContent='';paintLike(p);updateForm(p);}
     try {

@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feat/kodes-pilot-server-integration-20261124]
+    branches: [main, feat/kodes-pilot-server-integration-20261124]
 permissions:
   contents: read
 jobs:
@@ -43,6 +43,9 @@ jobs:
           assert.ok(fs.existsSync('supabase/migrations/20261124212000_enforce_kodes_comment_n2_after_deploy.sql'));
           console.log('Pilot contract and deferred N2 enforcement present.');
           EOF
+
+      - name: Verify published articles exist in production catalogue (read-only public API)
+        run: python3 scripts/check-published-articles.py
 
       - name: Install isolated browser test runtime
         run: |

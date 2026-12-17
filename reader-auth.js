@@ -6,8 +6,9 @@
   const returnArticle = new URLSearchParams(location.search).get('return_article') || '';
   const validArticle = /^[a-z0-9-]{1,180}$/.test(returnArticle);
   const redirectTo = location.origin + '/account' + (validArticle?'?return_article='+encodeURIComponent(returnArticle):'');
+  const returnPath = validArticle ? '/?kodes_action=comment#article-'+returnArticle : null;
   const returnLink = document.querySelector('#member .primary-link');
-  if(returnLink&&validArticle){returnLink.href='/#article-'+returnArticle;returnLink.textContent='Voltar à notícia e comentar';}
+  if(returnLink&&validArticle){returnLink.href=returnPath;returnLink.textContent='Voltar à notícia e comentar';}
   let recovering = new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery';
   const initialError = new URLSearchParams(location.hash.slice(1)).get('error') || new URLSearchParams(location.search).get('error');
   const client = window.supabase.createClient('https://jyjrgdoeuzlvvpkymqsu.supabase.co', 'sb_publishable_suBMv7WnrejReyIswL19jw_ipsMz5Gr');
@@ -83,6 +84,15 @@
     try { await action(); } catch (error) { status(errorMessage(error)); }
     finally { busy = false; buttons.forEach(b => b.disabled = false); }
   }
+  // Only resume a same-origin, allowlisted article after server-verified login
+  // and a saved profile. Never navigate during password recovery.
+  function resumeArticle(user, version) {
+    if (!returnPath || recovering || version!==revision || currentUser?.id!==user.id) return false;
+    if (!user.email_confirmed_at) { status('Confirme seu e-mail antes de voltar à notícia.'); return false; }
+    status('Conta verificada. Voltando à notícia para comentar…');
+    location.replace(returnPath);
+    return true;
+  }
   async function loadProfile(user, version) {
     let result = await client.from('profiles').select('display_name').eq('id', user.id).maybeSingle();
     if (version !== revision) return;
@@ -100,13 +110,14 @@
     $('member-name').textContent = result.data?.display_name || name;
     $('profile-settings').open = !result.data && !name;
     status(result.data ? 'Account active. You can continue reading.' : 'You are signed in. You can set your public display name in account settings.');
+    return Boolean(result.data?.display_name?.trim());
   }
   async function renderSession(session) {
     const version = ++revision; clearActivity();
     if (!session) { currentUser = null; recovering = false; show(awaitingConfirmation ? 'confirmation' : 'guest'); if (initialError && !awaitingConfirmation) status('The email link is invalid or expired. Request a new link.'); return; }
     const {data,error} = await client.auth.getUser();
     if (version !== revision) return;
-    if (error || !data.user) { currentUser = null; show('guest'); status('Could not verify your session. Please sign in again.'); return; }
+    if (error || !data.user || data.user.id!==session.user?.id) { currentUser = null; show('guest'); status('Could not verify your session. Please sign in again.'); return; }
     currentUser = data.user;
     awaitingConfirmation = false; confirmationEmail = '';
     if (recovering) { show('recovery'); status('Choose a new password.'); return; }
@@ -114,8 +125,12 @@
     $('member-name').textContent = '';
     $('profile-name').value = '';
     $('profile-settings').open = false;
-    show('member'); await loadProfile(currentUser, version);
-    if(version===revision && currentUser) await loadActivity(currentUser,version);
+    const verifiedUser=currentUser;
+    show('member'); const profileReady=await loadProfile(verifiedUser, version);
+    if(version===revision && currentUser?.id===verifiedUser.id){
+      if(profileReady && resumeArticle(verifiedUser,version))return;
+      await loadActivity(verifiedUser,version);
+    }
   }
   $('choose-login').onclick = () => { setMode('login'); status('Enter your email and password.'); };
   $('choose-register').onclick = () => { setMode('register'); status('Create an independent reader account.'); };
@@ -153,14 +168,15 @@
     if (!currentUser) return;
     const name = $('profile-name').value.trim();
     if (name.length < 2 || name.length > 80) {status('Choose a name between 2 and 80 characters.');return;}
-    const id = currentUser.id;
+    const id = currentUser.id, v = revision;
     const found = await client.from('profiles').select('id').eq('id',id).maybeSingle();
     if (found.error) throw found.error;
     const result = found.data ? await client.from('profiles').update({display_name:name}).eq('id',id).select('id').single() : await client.from('profiles').insert({id,display_name:name});
     if (result.error) throw result.error;
-    if (currentUser?.id !== id) return;
+    if (currentUser?.id !== id || v!==revision) return;
     $('member-name').textContent = name; $('profile-settings').open = false;
     status('Display name updated.');
+    resumeArticle(currentUser,v);
   }); };
   function logout() { run(async () => { const {error} = await client.auth.signOut(); if (error) throw error; currentUser=null; recovering=false; ++revision; setMode('login'); show('guest'); status('Signed out.'); }); }
   $('logout').onclick = logout; $('cancel-recovery').onclick = logout;
@@ -182,3 +198,4 @@
     },0);
   });
 })();
+

@@ -8,6 +8,26 @@ const script=fs.readFileSync(new URL('../reader-comments.js',import.meta.url),'u
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}: {})});
 try{
  const context=await browser.newContext();
+ const accountHTML=fs.readFileSync(new URL('../account.html',import.meta.url),'utf8');
+ const accountScript=fs.readFileSync(new URL('../reader-auth.js',import.meta.url),'utf8');
+ let accountHasProfile=true,accountAlreadySignedIn=false,accountConfirmed=true;
+ const accountFixture=()=>`
+ const u={id:'synthetic-alpha',email:'reader@example.invalid',email_confirmed_at:${accountConfirmed?"'2026-01-01T00:00:00Z'":"null"},user_metadata:{}};
+ let signed=${accountAlreadySignedIn},hasProfile=${accountHasProfile};
+ const session=()=>({user:u,access_token:'synthetic'});
+ const result=data=>({data,error:null});
+ const api={auth:{
+ onAuthStateChange(cb){cb('INITIAL_SESSION',signed?session():null);},
+ async signInWithPassword(){signed=true;return result({session:session()});},
+ async getUser(){return result({user:signed?u:null});}
+ },from(table){
+ const q={select(){return q;},eq(){return q;},order(){return q;},limit(){return Promise.resolve(result([]));},
+ maybeSingle(){return Promise.resolve(result(table==='profiles'&&hasProfile?{id:u.id,display_name:'Reader Alpha'}:null));},
+ insert(){hasProfile=true;return Promise.resolve(result(null));}};
+ return q;
+ }};
+ window.supabase={createClient:()=>api};
+ `;
  let initialLinked=false,initialGrant=false,missingArticle=false,threadOffline=false;
  const styles=Array.from(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8').matchAll(/<style\b[^>]*>[\s\S]*?<\/style>/gi),m=>m[0]).join('');
  const html=()=>`<!doctype html><meta charset="utf-8"><title>Synthetic portal</title>
@@ -47,6 +67,9 @@ try{
  </script><script src="/reader-comments.js"></script>`;
  await context.route('**/*',async route=>{
   const url=new URL(route.request().url());
+  if(url.origin===portal&&url.pathname==='/account')return route.fulfill({contentType:'text/html',body:accountHTML});
+  if(url.origin===portal&&url.pathname==='/reader-auth.js')return route.fulfill({contentType:'application/javascript',body:accountScript});
+  if(url.hostname==='cdn.jsdelivr.net')return route.fulfill({contentType:'application/javascript',body:accountFixture()});
   if(url.origin===portal&&url.pathname==='/reader-comments.js')return route.fulfill({contentType:'application/javascript',body:script});
   if(url.origin===portal&&url.pathname==='/')return route.fulfill({contentType:'text/html',body:html()});
   if(url.origin===kodes&&url.pathname==='/connect/viva')return route.fulfill({contentType:'text/html',body:`<!doctype html><title>Synthetic Kodes popup</title><script>window.messages=[];addEventListener('message',e=>{if(e.origin==='https://vivamidia.com.br')messages.push(e.data);});</script>`});
@@ -126,6 +149,58 @@ try{
  await page.locator('#kodes-reader-status').click();
  await page.locator('.viva-kodes-credential-card').waitFor();
  assert.match(await page.locator('.viva-kodes-credential-card').innerText(),/KODES-2026-ABC123/);
+ // Real account page -> verified sign-in -> original article -> editor.
+ initialLinked=true;initialGrant=false;threadOffline=false;
+ await page.goto(portal+'/account?return_article=alpha');
+ await page.locator('#guest').waitFor();
+ await page.locator('#email').fill('reader@example.invalid');
+ await page.locator('#password').fill('synthetic-only-password');
+ await page.locator('#submit').click();
+ await page.waitForURL(portal+'/#article-alpha');
+ await waitForOriginal();
+ assert.equal(await page.evaluate(()=>window.fixture.log.filter(x=>x.action==='refresh_linked').length),1);
+ assert.equal(context.pages().length,1,'no automatic cross-origin popup');
+ assert.equal(await b.locator('details').evaluate(e=>e.open),false);
+ // Unlinked identity: open the original discussion and offer a deliberate continuation.
+ initialLinked=false;
+ await page.goto(portal+'/?kodes_action=comment#article-beta');
+ await page.waitForURL(portal+'/#article-beta');
+ await b.getByRole('button',{name:'Entrar com Kodes-ID',exact:true}).waitFor();
+ await page.waitForFunction(()=>document.activeElement?.closest('article')?.id==='article-beta'&&document.activeElement?.textContent==='Entrar com Kodes-ID');
+ assert.equal(await b.locator('form').isHidden(),true);
+ assert.equal(context.pages().length,1);
+ // Already valid grant is reused, including mobile.
+ initialLinked=true;initialGrant=true;
+ await page.goto(portal+'/?kodes_action=comment#article-alpha');
+ await page.waitForURL(portal+'/#article-alpha');
+ await waitForOriginal();
+ assert.equal(await page.evaluate(()=>window.fixture.log.filter(x=>x.action==='refresh_linked').length),0);
+ // Ordinary account page and invalid return target do not redirect.
+ accountAlreadySignedIn=true;
+ await page.goto(portal+'/account');
+ await page.locator('#member').waitFor();
+ await page.waitForFunction(()=>document.getElementById('status').textContent.includes('Account active'));
+ assert.equal(new URL(page.url()).pathname,'/account');
+ await page.goto(portal+'/account?return_article=%2F%2Fevil.invalid');
+ await page.waitForFunction(()=>document.getElementById('status').textContent.includes('Account active'));
+ assert.equal(new URL(page.url()).pathname,'/account');
+ // Email verification and saved profile are independently required.
+ accountConfirmed=false;
+ await page.goto(portal+'/account?return_article=alpha');
+ await page.waitForFunction(()=>document.getElementById('status').textContent.includes('Confirme seu e-mail'));
+ assert.equal(new URL(page.url()).pathname,'/account');
+ accountConfirmed=true;accountHasProfile=false;
+ await page.goto(portal+'/account?return_article=alpha');
+ await page.waitForFunction(()=>document.getElementById('profile-settings').open);
+ await page.locator('#profile-name').fill('Reader Alpha');
+ await page.locator('#profile-form button').click();
+ await page.waitForURL(portal+'/#article-alpha');
+ await waitForOriginal();
+ accountHasProfile=true;
+ await page.goto(portal+'/account?return_article=alpha#type=recovery');
+ await page.locator('#recovery').waitFor();
+ assert.equal(new URL(page.url()).pathname,'/account');
  assert.deepEqual(errors,[]);
- console.log('Viva Chromium passed: popup proof and ACK, original article focus, persistent recognized identity, no second popup account switch isolation, unregistered article, canonical badge, synthetic submit, mobile layout and failed thread resilience (synthetic API).');
+ console.log('Viva Chromium passed: popup proof and ACK, original article focus, persistent recognized identity, no second popup account switch isolation, unregistered article, canonical badge, synthetic submit, mobile layout, failed thread resilience, verified account-login resume, no unsolicited popup, invalid target, confirmation/profile requirements and recovery isolation (synthetic API).');
 }finally{await browser.close();}
+

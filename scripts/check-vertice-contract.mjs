@@ -61,4 +61,9 @@ assert.match(reader,/gateButton.onclick=\(\)=>beginParticipation\(p\)/,'Gate use
 assert.match(reader,/openDiscussion.onclick=[^\n]+beginParticipation\(p\)/,'Article directly initiates the journey');
 const accountSource=fs.readFileSync('reader-auth.js','utf8');
 new vm.Script(accountSource,{filename:'reader-auth.js'});
-assert.ok(accountSource.includes("returnLink.href='/#article-'+returnArticle"),'Return to original article');
+assert.match(accountSource,/const validArticle = \/\^\[a-z0-9-\]\{1,180\}\$\//,'Strict local article slug');
+assert.ok(accountSource.includes("validArticle ? '/?kodes_action=comment#article-'+returnArticle : null"),'Return preserves article and explicit comment intent');
+assert.ok(accountSource.includes('location.replace(returnPath)'),'Verified session automatically returns');
+assert.match(accountSource,/profileReady && resumeArticle\(verifiedUser,version\)/,'Saved profile before return');
+assert.ok(reader.includes("get('kodes_action')==='comment'"),'Reader consumes the comment intent');
+assert.match(reader,/await Promise\.all\(\[refreshKodesGrant\(v\),refreshKodesIdentity\(v\)\]\);\s*await resumeComment\(v\)/,'Identity status and grant checked before resuming');

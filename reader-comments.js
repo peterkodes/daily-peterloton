@@ -21,6 +21,43 @@
   // The Vórtice journey is the normal entry. No query parameter or old dialog required.
   const vorticePilot=true;
   let participationPanel=null,participationFocusPending=false;
+  // An article-login return carries only an action and a local article slug.
+  // It cannot grant permission or cause an unsolicited cross-origin popup.
+  let resumePanel=null,resumeGatePanel=null;
+  function consumeResume(){
+    const url=new URL(location.href);
+    url.searchParams.delete('kodes_action');
+    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+    resumePanel=null;
+  }
+  function focusResumeGate(p){
+    if(p!==resumeGatePanel||p.loading||!p.article||p.gate.hidden||p.gateButton.hidden||p.gateButton.disabled)return;
+    resumeGatePanel=null;
+    p.gateButton.focus({preventScroll:true});
+    p.gateButton.scrollIntoView({block:'center',behavior:'instant'});
+  }
+  async function resumeComment(v){
+    const p=resumePanel;
+    if(!p||v!==revision||!ready||authError||!user||!profile)return;
+    // Initial fragment navigation can reset focus after early async auth.
+    // Wait until the page is loaded and the browser has rendered the fragment.
+    await new Promise(resolve=>{
+      const afterRender=()=>requestAnimationFrame(()=>requestAnimationFrame(resolve));
+      if(document.readyState==='complete')afterRender();
+      else window.addEventListener('load',afterRender,{once:true});
+    });
+    if(v!==revision||resumePanel!==p||!ready||authError||!user||!profile)return;
+    consumeResume();
+    // A deliberate user gesture during initialization takes precedence.
+    if(participationPanel||kodesBusy||(kodesPopup&&!kodesPopup.closed))return;
+    participationPanel=p;participationFocusPending=true;
+    p.details.open=true;
+    if(authenticatedGrant()){updateForm(p);focusParticipation();return;}
+    if(kodesIdentity?.linked&&kodesIdentity.canComment){await refreshLinkedKodesGrant();return;}
+    resumeGatePanel=p;
+    updateForm(p);
+    focusResumeGate(p);
+  }
   const LEVELS=['','Leitor','Comentarista','Colaborador','Autor','Editor'];
   const validIdentity=()=>Boolean(user&&kodesIdentity?.linked&&
     Number.isInteger(kodesIdentity.level)&&kodesIdentity.level>=1&&kodesIdentity.level<=5&&
@@ -67,6 +104,7 @@
     }
     // Another article must not steal a pending authorization's return target.
     if(kodesBusy||(kodesPopup&&!kodesPopup.closed)){kodesPopup?.focus();return;}
+    resumeGatePanel=null;
     participationPanel=p||null;participationFocusPending=Boolean(p);
     if(!user||!profile){location.assign(readerAccountPath(p));return;}
     if(p?.articleUnavailable){
@@ -769,7 +807,7 @@
         p.article=null;p.articleUnavailable=article.error?'lookup_failed':'missing';
         throw new Error('article unavailable');
       }
-      p.article=article.data;p.loading=false;updateForm(p);
+      p.article=article.data;p.loading=false;updateForm(p);focusResumeGate(p);
       if(participationFocusPending&&p===participationPanel&&!p.form.hidden)focusParticipation();
       await refreshApprovalMode();
       if(request!==p.request||authRev!==revision)return;
@@ -791,7 +829,7 @@
   async function updateSession(session) {
     if(vorticePilot&&kodesPopup){kodesPopup.close();kodesPopup=null;kodesState='';}
     document.querySelectorAll('.reader-kodes-profile-backdrop').forEach(el=>el.remove());
-    participationPanel=null;participationFocusPending=false;kodesBusy=false;
+    participationPanel=null;participationFocusPending=false;resumeGatePanel=null;kodesBusy=false;
     const v=++revision;user=null;profile=null;ready=false;authError=false;staff=false;liked.clear();saved.clear();likesReady=false;likesError=false;kodesGrant=null;kodesIdentity=null;updateHeader();
     for(const p of panels){p.request++;p.list.replaceChildren();p.article=null;p.articleUnavailable=false;p.loading=false;clearReply(p);p.input.value='';p.likeMessage.textContent='';paintLike(p);updateForm(p);}
     try {
@@ -809,7 +847,11 @@
     } catch(e){if(v!==revision)return;user=null;profile=null;authError=true;}
     if(v!==revision)return;ready=true;updateHeader();
     for(const p of panels){paintLike(p);updateForm(p);if(p.details.open) load(p);}
-    if(user&&profile&&!authError){loadLikes(v);void loadSaved(v);void refreshKodesGrant(v);void refreshKodesIdentity(v);}
+    if(user&&profile&&!authError){
+      loadLikes(v);void loadSaved(v);
+      await Promise.all([refreshKodesGrant(v),refreshKodesIdentity(v)]);
+      await resumeComment(v);
+    }
   }
   for(const article of document.querySelectorAll('article[data-article-slug]')) {
     const like=node('button','👍 Relevante');like.type='button';like.disabled=true;like.setAttribute('aria-pressed','false');
@@ -886,6 +928,14 @@
     target.scrollIntoView({block:'start'});
   }
   revealArticle();window.addEventListener('hashchange',revealArticle);
+  if(new URLSearchParams(location.search).get('kodes_action')==='comment'){
+    const slug=location.hash.slice('#article-'.length);
+    if(/^#article-[a-z0-9-]{1,180}$/.test(location.hash))resumePanel=panels.find(p=>p.slug===slug)||null;
+    if(!resumePanel)consumeResume();
+    else resumePanel.details.open=true;
+  }
+  // Moving to another article cancels pending automatic continuation.
+  window.addEventListener('hashchange',()=>{if(resumePanel&&location.hash!=='#article-'+resumePanel.slug)consumeResume();});
   updateHeader();
   db.auth.onAuthStateChange((event, session)=>{
     if(['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event)) setTimeout(()=>{
@@ -894,3 +944,4 @@
     },0);
   });
 })();
+

@@ -148,7 +148,12 @@ try{
  assert.ok(dimensions.scroll<=dimensions.width+2,'mobile composer overflows');
  await page.locator('#kodes-reader-status').click();
  await page.locator('.viva-kodes-credential-card').waitFor();
- assert.match(await page.locator('.viva-kodes-credential-card').innerText(),/KODES-2026-ABC123/);
+ const card=page.locator('.viva-kodes-credential-card');
+ assert.match(await card.innerText(),/KODES-2026-ABC123/);
+ assert.match(await card.innerText(),/kodes›[\s\S]*Identidade vinculada[\s\S]*CREDENCIAIS POR ÁREA[\s\S]*Nenhum nível por domínio[\s\S]*Autorização de participação/);
+ assert.doesNotMatch(await card.innerText(),/● Verificada|Emitido em|Válido até/);
+ const cardSize=await card.evaluate(e=>({width:e.getBoundingClientRect().width,scroll:e.scrollWidth}));
+ assert.ok(cardSize.scroll<=cardSize.width+2,'mobile identity card overflows');
  // Real account page -> verified sign-in -> original article -> editor.
  initialLinked=true;initialGrant=false;threadOffline=false;
  await page.goto(portal+'/account?return_article=alpha');
